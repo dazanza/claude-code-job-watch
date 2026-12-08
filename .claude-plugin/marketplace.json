@@ -1,0 +1,11 @@
+{
+  "name": "claude-code-job-watch",
+  "owner": { "name": "dazanza" },
+  "plugins": [
+    {
+      "name": "job-watch",
+      "source": "./",
+      "description": "Side panel (/jobs) of every open Claude Code session: what each is doing, where it handed work (helper agents, Codex, Gemini, local models), whether that worked, and which sessions are waiting on you."
+    }
+  ]
+}
