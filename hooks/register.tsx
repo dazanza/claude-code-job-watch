@@ -45,7 +45,8 @@ export function delegateOf(command: string): string {
   return PROGRAMS.find(([re]) => re.test(command))?.[1] ?? ''
 }
 // A clean exit is not proof: a pipe like `codex exec … | tail` hides the tool's own exit code, so the
-// tool's own error lines in the last 5 lines of output also count as a failure.
+// tool's own error lines in the last 5 lines of output also count as a failure ("For more information, try '--help'."
+// is the closing line of a usage error, which survives a `| tail` that cut the error line itself).
 export function statusOf(ran: any, tool: string, command: string): string {
   if (ran?.isError) return 'fail'
   const r = ran?.result ?? {}
@@ -53,7 +54,7 @@ export function statusOf(ran: any, tool: string, command: string): string {
   if (r.interrupted) return 'interrupted'
   const out = `${r.stdout ?? ''}\n${r.stderr ?? ''}`
   const tail = out.split('\n').filter(l => /\S/.test(l)).slice(-5)
-  if (tail.some(l => /^(ERROR|Error|error):|^curl: \(\d+\)|hit your usage limit|: command not found$/.test(l))) return 'fail'
+  if (tail.some(l => /^(ERROR|Error|error):|^curl: \(\d+\)|hit your usage limit|: command not found$|^For more information, try '--help'\.$/.test(l))) return 'fail'
   if (tool === 'qwen-mlx' && !out.trim() && !/>|-o /.test(command)) return 'fail' // the server gave no reply
   return 'ok'
 }
