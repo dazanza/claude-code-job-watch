@@ -36,6 +36,29 @@ for _f in glob.glob(os.path.expanduser("~/.claude/sessions/*.json")):
 BY_ID = {s.get("sessionId"): s for s in SESSIONS.values()}
 PARENT = {}
 
+# claude flags that take one value, and the ones that take a list until the next flag
+ONE_VALUE = {"--settings", "--model", "--permission-mode", "--output-format", "--input-format", "--max-turns",
+             "--append-system-prompt", "--system-prompt", "--mcp-config", "--session-id", "--resume", "-r",
+             "--agent", "--agents", "--fallback-model", "--effort", "--max-budget-usd", "--name", "-n", "--plugin-dir"}
+LIST_VALUE = {"--allowedTools", "--allowed-tools", "--disallowedTools", "--disallowed-tools", "--tools", "--add-dir"}
+
+
+def describe(args, cwd):
+    """What a headless run was asked, from its command line: the prompt's words without flags, values or paths.
+    ps drops the quoting, so this is a best effort; with no words left (prompt sent on stdin) it names the folder."""
+    words, skip, in_list = [], False, False
+    for t in args.split()[1:]:
+        if skip:
+            skip = False
+        elif t.startswith("-"):
+            flag = t.split("=", 1)[0]
+            in_list = flag in LIST_VALUE
+            skip = flag in ONE_VALUE and "=" not in t
+        elif not in_list and "/" not in t and not t.startswith("~"):
+            words.append(t)
+    text = " ".join(words)
+    return text[:300] if len(words) >= 2 else f"in {os.path.basename(cwd) or cwd}"
+
 
 def owner(pid):
     """The Claude session that started this process: walk up the parent chain to a pid with a session record."""
@@ -63,7 +86,7 @@ def main():
         exe = os.path.basename(args.split(" ", 1)[0])
         if exe != "claude":
             continue  # skips the zsh -c wrappers and the interactive sessions
-        p = re.search(r"\s(?:-p|--print)\s+(.*)", args)
+        p = re.search(r"\s(?:-p|--print)(?:\s|$)", args)
         if not p:
             continue
         ran = secs(etime)
@@ -74,7 +97,7 @@ def main():
         mtimes = [os.path.getmtime(f) for f in glob.glob(proj + "/*.jsonl") if os.path.getmtime(f) >= started - 60]
         quiet = int(now - max(mtimes)) if mtimes else ran
         o = owner(PARENT.get(pid, 0))
-        jobs.append({"pid": pid, "ran": ran, "cwd": cwd, "prompt": p[1][:300], "quiet": quiet, "sessionId": o["id"], "session": o["name"]})
+        jobs.append({"pid": pid, "ran": ran, "cwd": cwd, "prompt": describe(args, cwd), "quiet": quiet, "sessionId": o["id"], "session": o["name"]})
     me = owner(os.getpid())  # the panel's own session: this scanner runs under it
     print(json.dumps({"me": me, "sessions": sessions(now), "jobs": jobs, "agents": agents(now), "workers": workers(rows), "handoffs": handoffs(now)}))
 
