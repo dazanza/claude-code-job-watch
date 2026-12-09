@@ -80,7 +80,8 @@ test('one card per session: its running work and its hand-offs, no command lines
     const line = async (re: RegExp) => (await ui.find({ type: 'Text', text: re }))?.text
     const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)
     // a card's name, then its status on the next line, so a narrow pane never cuts the status
-    const status = (name: string) => texts[texts.indexOf(name) + 1]
+    // (the desktop puts a coloured dot before it: "● working")
+    const status = (name: string) => texts[texts.indexOf(name) + 1]?.replace(/^● /, '').replace(/ · desktop app$/, '')
     expect(await line(/^THIS SESSION/)).toBe('THIS SESSION')
     expect(status('Checkout redesign')).toBe('working')
     expect(status('Data pipeline')).toBe('working') // its helper agent is running
@@ -92,7 +93,8 @@ test('one card per session: its running work and its hand-offs, no command lines
     expect(status('Deploy fix')).toBe('needs you')
     expect(await line(/^“permission prompt/)).toBe('“permission prompt”')
     expect(status('Release notes')).toBe('needs you')
-    expect(texts[texts.indexOf('Release notes') + 2]).toBe('waiting for your reply')
+    const rn = texts.indexOf('Release notes')
+    expect(texts.slice(rn, rn + 6)).toContain('waiting for your reply')
     expect(status('Broken run')).toBe('failed')
     expect(status('Old session')).toBe('closed')
     // an idle or finished session with nothing to show is one line, under its own heading
@@ -102,10 +104,14 @@ test('one card per session: its running work and its hand-offs, no command lines
       // the desktop lines the times up in their own column instead of padding with spaces
       expect(await line(/^Site audit/)).toBe('Site audit · done · desktop app')
       expect(await line(/^12m$/)).toBe('12m')
-      // and asks in theme colours that stay readable on a white page, the question itself in plain text
+      // the question in plain text; cards filled by state: yellow needs you, green working, red failed, grey none
       const ask = await ui.find({ type: 'Text', text: /three checks/ }) as any
       expect(ask?.props?.color).toBeUndefined()
-      expect((await ui.find({ type: 'Text', text: 'needs you' }) as any)?.props?.color).toBe('warning')
+      const fills = (await ui.findAll({ type: 'Box' }) as any[]).map(b => b.props?.backgroundColor).filter(Boolean)
+      expect(fills.filter(f => f === '#FFD60A30').length).toBe(3) // Bot setup, Deploy fix, Release notes
+      expect(fills).toContain('#2DA44E14')
+      expect(fills).toContain('#CF222E14') // Broken run
+      expect(fills[0]).toBe('#8C959F12') // the faint grey page behind every card
     }
     // helper agent: its type and model on the first line, how long and its task under it
     expect(await line(/coder/)).toBe('● coder sonnet 5.5 · stuck?')

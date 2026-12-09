@@ -192,6 +192,17 @@ export const register: Register = on => {
     const gui = e.surface !== 'terminal'
     const THEME: Record<string, string> = { yellow: 'warning', green: 'success', red: 'error', gray: 'inactive', cyan: 'suggestion' }
     const tone = (color: string) => (gui ? THEME[color] ?? color : color) as any
+    // desktop: colour only where it means something. Every card is plain with a faint grey line; its state is a
+    // small dot; only a session that needs you is filled, in a true yellow (see-through, so it reads light or dark)
+    const DOT = { yellow: '#F2C200', green: '#2DA44E', red: '#CF222E', gray: '#8C959F' }
+    // card border and soft fill per state; idle/done/closed stay unfilled. Panel = the faint grey page behind them
+    const CARD = {
+      yellow: { border: '#F2C200', fill: '#FFD60A30' },
+      green: { border: '#2DA44E80', fill: '#2DA44E14' },
+      red: { border: '#CF222E80', fill: '#CF222E14' },
+      gray: { border: '#8C959F40', fill: undefined },
+    }
+    const PANEL = '#8C959F12'
 
     // one line, cut at the pane edge: a coloured mark, a bold name, dim detail
     const Line = (mark: string, color: string, name: string, detail = '') => (
@@ -280,16 +291,32 @@ export const register: Register = on => {
       const { words, color } = look(c)
       // what a session waiting on you asks; a blocked job that wrote no question still says it is waiting
       const asks = color !== 'yellow' ? '' : c.needs ? `“${c.needs.slice(0, 160)}”` : 'waiting for your reply'
-      return (
-        <Box flexDirection="column" borderStyle="round" borderColor={tone(color)}
-          borderDimColor={color === 'gray'} paddingX={gui ? 'md' : 1} paddingY={gui ? 'sm' : 0}
-          marginBottom={gui ? 'sm' : 1} gap={gui ? 'sm' : 1}>
-          {/* name and status on separate lines, so a narrow pane cuts the name, never the status */}
+      const ask = color === 'yellow'
+      const k = CARD[color as keyof typeof CARD] ?? CARD.gray
+      // desktop: name, then "● status" under it (never wraps beside a long name), the question in plain italic
+      if (gui) return (
+        <Box flexDirection="column" borderStyle="round" borderColor={k.border}
+          backgroundColor={k.fill} paddingX="md" paddingY="sm" marginBottom="sm" gap="sm">
           <Box flexDirection="column">
             <Text bold wrap="truncate-end" color={isMine ? tone('cyan') : undefined}>{c.name}</Text>
-            <Text wrap="truncate-end" color={tone(color)} dimColor={color === 'gray'} size={gui ? 'footnote' : undefined}>{`${words}${c.app ? ` · ${c.app}` : ''}`}</Text>
-            {/* the question is the thing to read: plain text on a graphical page, yellow in the terminal */}
-            {asks && (gui ? <Text italic maxLines={4}>{asks}</Text> : <Text color="yellow">{asks}</Text>)}
+            <Text wrap="truncate-end" size="footnote">
+              <Text color={DOT[color as keyof typeof DOT] ?? DOT.gray}>● </Text>
+              <Text bold={ask} dimColor={!ask}>{words}</Text>
+              <Text dimColor>{c.app ? ` · ${c.app}` : ''}</Text>
+            </Text>
+          </Box>
+          {asks && <Text italic maxLines={4}>{asks}</Text>}
+          {rows}
+        </Box>
+      )
+      return (
+        <Box flexDirection="column" borderStyle="round" borderColor={color}
+          borderDimColor={color === 'gray'} paddingX={1} marginBottom={1} gap={1}>
+          {/* name and status on separate lines, so a narrow pane cuts the name, never the status */}
+          <Box flexDirection="column">
+            <Text bold wrap="truncate-end" color={isMine ? 'cyan' : undefined}>{c.name}</Text>
+            <Text wrap="truncate-end" color={color} dimColor={color === 'gray'}>{`${words}${c.app ? ` · ${c.app}` : ''}`}</Text>
+            {asks && <Text color="yellow">{asks}</Text>}
           </Box>
           {rows}
         </Box>
@@ -315,13 +342,17 @@ export const register: Register = on => {
 
     const Heading = (text: string) => <Text bold dimColor size={gui ? 'caption' : undefined}>{text}</Text>
     return (
-      <Box flexDirection="column" gap={gui ? 'xs' : 0}>
+      <Box flexDirection="column" gap={gui ? 'xs' : 0} {...(gui
+        ? { backgroundColor: PANEL, borderStyle: 'round', borderColor: PANEL, paddingX: 'md', paddingY: 'md', flexGrow: 1, minHeight: '100%' }
+        : {})}>
         {Heading('THIS SESSION')}
         {Card(mine, true, myShells.map(shellRow))}
         {Heading('OTHER SESSIONS')}
         {full.map(c => Card(c, false))}
         {quiet.length > 0 && Heading('IDLE OR DONE')}
-        {quiet.length > 0 && <Box flexDirection="column" marginBottom={gui ? 'sm' : 0}>{quiet.map(quietRow)}</Box>}
+        {quiet.length > 0 && (gui
+          ? <Box flexDirection="column" marginBottom="sm" gap="xs">{quiet.map(quietRow)}</Box>
+          : <Box flexDirection="column">{quiet.map(quietRow)}</Box>)}
         {!others.length && <Text dimColor>No other sessions open.</Text>}
         <Text dimColor wrap="truncate-end" size={gui ? 'caption' : undefined}>
           {w.scanError ? `scan failed: ${w.scanError}` : `checked ${mins(Math.round((now - w.scannedAt) / 1000))} ago · hand-offs: last 30 min`}
