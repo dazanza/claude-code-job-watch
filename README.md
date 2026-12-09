@@ -7,7 +7,7 @@ A Claude Code mod that adds a side panel for every Claude Code session open on y
 - whether each hand-off worked
 - whether the session is waiting for your answer
 
-<img src="docs/panel.png" width="310" alt="The job-watch panel with five demo sessions: one working with hand-offs to Codex, Gemini and an MLX skill, one waiting for an answer, one running Codex and Gemini, one done, and one idle">
+<img src="docs/panel.png" width="620" alt="The job-watch panel in the terminal and in the Claude desktop app, with the same five demo sessions: one working with hand-offs to Codex, Gemini and an MLX skill, one waiting for an answer, one running Codex and Gemini, one done, and one idle">
 
 I built it because I run several sessions at once and hand work to other tools. I could not tell if a hand-off to Codex or Gemini worked, failed or was still running.
 
@@ -20,6 +20,8 @@ I built it because I run several sessions at once and hand work to other tools. 
    ```
 
 2. Start a new session. The panel opens by itself.
+
+In the Claude desktop app, `/plugin` does not run. Click **+** next to the prompt box, then **Plugins**, then **Add marketplace**, and enter `dazanza/claude-code-job-watch`. Then click **Add plugin**. The panel works in the desktop app's Code tab too, with its own layout.
 
 To open the panel again, type `/jobs`.
 

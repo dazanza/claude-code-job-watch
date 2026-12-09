@@ -97,7 +97,16 @@ test('one card per session: its running work and its hand-offs, no command lines
     expect(status('Old session')).toBe('closed')
     // an idle or finished session with nothing to show is one line, under its own heading
     expect(await line(/^IDLE OR DONE/)).toBe('IDLE OR DONE')
-    expect(await line(/^○.*Site audit/)).toBe('○ 12m Site audit · done · desktop app')
+    if (surface === 'terminal') expect(await line(/^○.*Site audit/)).toBe('○ 12m Site audit · done · desktop app')
+    else {
+      // the desktop lines the times up in their own column instead of padding with spaces
+      expect(await line(/^Site audit/)).toBe('Site audit · done · desktop app')
+      expect(await line(/^12m$/)).toBe('12m')
+      // and asks in theme colours that stay readable on a white page, the question itself in plain text
+      const ask = await ui.find({ type: 'Text', text: /three checks/ }) as any
+      expect(ask?.props?.color).toBeUndefined()
+      expect((await ui.find({ type: 'Text', text: 'needs you' }) as any)?.props?.color).toBe('warning')
+    }
     // helper agent: its type and model on the first line, how long and its task under it
     expect(await line(/coder/)).toBe('● coder sonnet 5.5 · stuck?')
     expect(await line(/Build #77/)).toBe('  22m · Build #77 email steps')

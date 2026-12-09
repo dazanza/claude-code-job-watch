@@ -187,11 +187,16 @@ export const register: Register = on => {
     const w = await read($, watch)
     const list = await read($, shells)
     const now = Date.now()
+    // The desktop, VS Code and phone apps draw on a light or dark page in a proportional font: raw yellow is
+    // unreadable on white and space-padded columns drift, so they get theme colours, their own spacing and real columns.
+    const gui = e.surface !== 'terminal'
+    const THEME: Record<string, string> = { yellow: 'warning', green: 'success', red: 'error', gray: 'inactive', cyan: 'suggestion' }
+    const tone = (color: string) => (gui ? THEME[color] ?? color : color) as any
 
     // one line, cut at the pane edge: a coloured mark, a bold name, dim detail
     const Line = (mark: string, color: string, name: string, detail = '') => (
       <Text wrap="truncate-end">
-        <Text color={color as any}>{mark} </Text>
+        <Text color={tone(color)}>{mark} </Text>
         <Text bold>{name}</Text>
         <Text dimColor>{detail}</Text>
       </Text>
@@ -276,20 +281,31 @@ export const register: Register = on => {
       // what a session waiting on you asks; a blocked job that wrote no question still says it is waiting
       const asks = color !== 'yellow' ? '' : c.needs ? `“${c.needs.slice(0, 160)}”` : 'waiting for your reply'
       return (
-        <Box flexDirection="column" borderStyle="round" borderColor={color as any}
-          borderDimColor={color === 'gray'} paddingX={1} marginBottom={1} gap={1}>
+        <Box flexDirection="column" borderStyle="round" borderColor={tone(color)}
+          borderDimColor={color === 'gray'} paddingX={gui ? 'md' : 1} paddingY={gui ? 'sm' : 0}
+          marginBottom={gui ? 'sm' : 1} gap={gui ? 'sm' : 1}>
           {/* name and status on separate lines, so a narrow pane cuts the name, never the status */}
           <Box flexDirection="column">
-            <Text bold wrap="truncate-end" color={(isMine ? 'cyan' : undefined) as any}>{c.name}</Text>
-            <Text wrap="truncate-end" color={color as any} dimColor={color === 'gray'}>{`${words}${c.app ? ` · ${c.app}` : ''}`}</Text>
-            {asks && <Text color="yellow">{asks}</Text>}
+            <Text bold wrap="truncate-end" color={isMine ? tone('cyan') : undefined}>{c.name}</Text>
+            <Text wrap="truncate-end" color={tone(color)} dimColor={color === 'gray'} size={gui ? 'footnote' : undefined}>{`${words}${c.app ? ` · ${c.app}` : ''}`}</Text>
+            {/* the question is the thing to read: plain text on a graphical page, yellow in the terminal */}
+            {asks && (gui ? <Text italic maxLines={4}>{asks}</Text> : <Text color="yellow">{asks}</Text>)}
           </Box>
           {rows}
         </Box>
       )
     }
     // idle or finished sessions with nothing to show: one line each, the time first so it survives a narrow pane
-    const quietRow = (c: Card) => (
+    const quietRow = (c: Card) => gui ? (
+      // a fixed-width time column, since spaces do not line up in a proportional font
+      <Box flexDirection="row" gap="sm">
+        <Box width={5}><Text dimColor tabular size="footnote">{c.since >= 0 ? mins(c.since) : ''}</Text></Box>
+        <Text wrap="truncate-end">
+          {c.name}
+          <Text dimColor>{`${c.state === 'done' ? ' · done' : ''}${c.app ? ` · ${c.app}` : ''}`}</Text>
+        </Text>
+      </Box>
+    ) : (
       <Text wrap="truncate-end">
         <Text dimColor>{`○ ${c.since >= 0 ? mins(c.since).padEnd(4) : '    '}`}</Text>
         <Text>{c.name}</Text>
@@ -297,16 +313,17 @@ export const register: Register = on => {
       </Text>
     )
 
+    const Heading = (text: string) => <Text bold dimColor size={gui ? 'caption' : undefined}>{text}</Text>
     return (
-      <Box flexDirection="column">
-        <Text bold dimColor>THIS SESSION</Text>
+      <Box flexDirection="column" gap={gui ? 'xs' : 0}>
+        {Heading('THIS SESSION')}
         {Card(mine, true, myShells.map(shellRow))}
-        <Text bold dimColor>OTHER SESSIONS</Text>
+        {Heading('OTHER SESSIONS')}
         {full.map(c => Card(c, false))}
-        {quiet.length > 0 && <Text bold dimColor>IDLE OR DONE</Text>}
-        {quiet.map(quietRow)}
+        {quiet.length > 0 && Heading('IDLE OR DONE')}
+        {quiet.length > 0 && <Box flexDirection="column" marginBottom={gui ? 'sm' : 0}>{quiet.map(quietRow)}</Box>}
         {!others.length && <Text dimColor>No other sessions open.</Text>}
-        <Text dimColor wrap="truncate-end">
+        <Text dimColor wrap="truncate-end" size={gui ? 'caption' : undefined}>
           {w.scanError ? `scan failed: ${w.scanError}` : `checked ${mins(Math.round((now - w.scannedAt) / 1000))} ago · hand-offs: last 30 min`}
         </Text>
       </Box>
