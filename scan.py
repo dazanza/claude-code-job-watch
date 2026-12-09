@@ -43,6 +43,25 @@ ONE_VALUE = {"--settings", "--model", "--permission-mode", "--output-format", "-
 LIST_VALUE = {"--allowedTools", "--allowed-tools", "--disallowedTools", "--disallowed-tools", "--tools", "--add-dir"}
 
 
+def plain(needs, limit=160):
+    """What a waiting session needs from you, without the commands to type. Agents write that note as
+    instructions ("run /grant git-push, then `! git push`"); the card should say what the OK is for."""
+    parts = []
+    aside = r"\([^()\d][^()]*\)|\(\d\w[^()]*\)"  # bracketed asides; "(1)" stays
+    for part in re.sub(aside, "", needs).split(";"):
+        # a shell line to paste ("! cmd", in backticks or bare), with the "then" that leads into it
+        part = re.sub(r"(,?\s*(\band\s+)?\bthen\b)?\s*(`!\s[^`]*`|(?<!\S)!\s.*$)", "", part)
+        part = part.replace("`", "")
+        grant = r"(?:\b(?:please\s+)?(?:run|type)\s+)?/grant\s+([\w-]+)"
+        part = re.sub(grant + r",?\s+so\s+(?:that\s+)?I\s+can\s+", "your OK to ", part, flags=re.I)
+        part = re.sub(grant, lambda m: "your OK to push code" if m[1] == "git-push" else f"your OK ({m[1].replace('-', ' ')})", part, flags=re.I)
+        part = re.sub(r"\s+([,.:])", r"\1", " ".join(part.split())).strip(" ,.:")
+        if part:
+            parts.append(part[0].upper() + part[1:])
+    text = " · ".join(parts) or ("your OK to run a command" if needs.strip() else "")
+    return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0].rstrip(" ,:·") + "…"
+
+
 def describe(args, cwd):
     """What a headless run was asked, from its command line: the prompt's words without flags, values or paths.
     ps drops the quoting, so this is a best effort; with no words left (prompt sent on stdin) it names the folder."""
@@ -118,7 +137,7 @@ def sessions(now):
         job = job_state(s.get("jobId", ""))
         out.append({"id": sid, "name": name, "status": s.get("status", ""), "since": int(now - since / 1000) if since else -1,
                     # the job list's own state (working | done | blocked | failed) and, when blocked, what it asks
-                    "state": job.get("state", ""), "needs": job.get("needs") or s.get("waitingFor") or "",
+                    "state": job.get("state", ""), "needs": plain(job.get("needs") or s.get("waitingFor") or ""),
                     "app": "desktop app" if s.get("entrypoint") == "claude-desktop" else ""})
     return out
 

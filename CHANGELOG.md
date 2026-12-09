@@ -9,6 +9,10 @@ claude plugin marketplace update claude-code-job-watch
 claude plugin update job-watch@claude-code-job-watch
 ```
 
+## 0.1.16 (2026-12-09)
+
+- A card that needs you now says what it needs, not the commands to type. Shell lines and bracketed asides are left out, and separate asks are shown apart.
+
 ## 0.1.15 (2026-12-09)
 
 - A background `claude -p` run now shows the words of its prompt, not its command-line flags. Before, a run started with `--settings <file>` showed the settings path.
