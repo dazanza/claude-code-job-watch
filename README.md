@@ -25,6 +25,8 @@ In the Claude desktop app, `/plugin` does not run. Click **+** next to the promp
 
 To open the panel again, type `/jobs`.
 
+What changed in each version, and how to update: [CHANGELOG.md](CHANGELOG.md).
+
 ## Session cards
 
 The panel shows one card per open session. Your current session comes first, under **THIS SESSION**. Each card shows the session name, then its status on the next line.
